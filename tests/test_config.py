@@ -52,6 +52,7 @@ from vllm.config import (
 )
 from vllm.config.compilation import CompilationMode, CUDAGraphMode, PassConfig
 from vllm.config.kernel import IrOpPriorityConfig
+from vllm.config.kv_transfer import hisparse_host_pool_gib
 from vllm.config.load import LoadConfig
 from vllm.config.mamba import MambaBackendEnum
 from vllm.config.parallel import GroupParallelConfig
@@ -1429,6 +1430,32 @@ def test_hisparse_requires_hisparse_connector(
             cache_config=CacheConfig(kv_offloading_size=kv_offloading_size),
             kv_transfer_config=kv_transfer_config,
         )
+
+
+@pytest.mark.parametrize(
+    "host_pool_gib",
+    [0, -1, float("nan"), float("inf"), -float("inf"), "nan", "inf", "abc"],
+)
+def test_hisparse_host_pool_gib_rejects_non_finite_or_invalid(host_pool_gib):
+    """HiSparse host pool sizing must fail at config validation, not later
+    when int(host_pool_gib * 2**30) is computed."""
+    kv_transfer_config = KVTransferConfig(
+        kv_connector="HiSparseConnector",
+        kv_role="kv_both",
+        kv_connector_extra_config={"host_pool_gib": host_pool_gib},
+    )
+    with pytest.raises(ValueError, match="host_pool_gib must be positive and finite"):
+        hisparse_host_pool_gib(kv_transfer_config)
+
+
+@pytest.mark.parametrize("host_pool_gib", [64, "64.5"])
+def test_hisparse_host_pool_gib_accepts_finite_positive(host_pool_gib):
+    kv_transfer_config = KVTransferConfig(
+        kv_connector="HiSparseConnector",
+        kv_role="kv_both",
+        kv_connector_extra_config={"host_pool_gib": host_pool_gib},
+    )
+    assert hisparse_host_pool_gib(kv_transfer_config) == float(host_pool_gib)
 
 
 @pytest.mark.parametrize(
