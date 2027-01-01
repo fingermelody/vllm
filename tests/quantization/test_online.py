@@ -839,6 +839,16 @@ def test_legacy_fp8_online_quantization_uses_per_tensor_shorthand(
     assert "--quantization fp8_per_tensor instead" in caplog.text
 
 
+def test_online_quantization_without_config_raises_clear_error(tmp_path) -> None:
+    """--quantization online without --quantization-config must fail with a
+    user-facing error rather than an internal constructor TypeError."""
+    _write_minimal_llama_config(tmp_path)
+    model_config = ModelConfig(model=str(tmp_path), quantization="online")
+
+    with pytest.raises(ValueError, match="--quantization-config"):
+        weight_utils.get_quant_config(model_config, LoadConfig())
+
+
 @pytest.mark.parametrize(
     "quantization_config",
     [

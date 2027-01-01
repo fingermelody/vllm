@@ -315,6 +315,11 @@ def get_quant_config(
             if issubclass(quant_cls, OnlineQuantizationConfig):
                 return quant_cls(args=args)
             return OnlineQuantizationConfig(args=args)
+        if issubclass(quant_cls, OnlineQuantizationConfig):
+            raise ValueError(
+                "--quantization online requires --quantization-config or "
+                "an online shorthand (e.g. fp8_per_tensor, mxfp4)."
+            )
         return maybe_compose_online_quantization(quant_cls())
 
     config_files = glob.glob(os.path.join(hf_folder, "*.json"))
